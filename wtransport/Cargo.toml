@@ -1,16 +1,20 @@
 [package]
-name = "wtransport"
+name = "citadel-wtransport"
 version = "0.7.2"
 license = "MIT OR Apache-2.0"
 authors = ["Biagio Festa"]
-description = "Implementation of the WebTransport (over HTTP3) protocol"
-repository = "https://github.com/BiagioFesta/wtransport"
+description = "Temporary fork of wtransport 0.7.2 (WebTransport over HTTP/3) with fixes not yet released upstream"
+repository = "https://github.com/Avarok-Cybersecurity/wtransport"
 keywords = ["webtransport"]
 categories = [ "network-programming", "asynchronous" ]
 edition = "2021"
-readme = "../README.md"
+readme = "README.md"
 workspace = ".."
 rust-version = "1.88"
+
+# The library keeps its upstream name, so code written for wtransport compiles unchanged.
+[lib]
+name = "wtransport"
 
 [[example]]
 name = "client"
@@ -43,7 +47,7 @@ time = "0.3.21"
 tokio = { version = "1.28.1", default-features = false, features = ["macros", "fs", "io-util"] }
 tracing = "0.1.37"
 url = "2.4.0"
-wtransport-proto = { version = "0.7.2", path = "../wtransport-proto", features = ["async"] }
+wtransport-proto = { package = "citadel-wtransport-proto", version = "0.7.2", path = "../wtransport-proto", features = ["async"] }
 x509-parser = "0.18.1"
 
 [dev-dependencies]
