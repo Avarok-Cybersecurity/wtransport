@@ -19,8 +19,9 @@ Three fixes, all written by contributors to the upstream project, that no `wtran
 - Dropping a session that is still exchanging SETTINGS ends its connection. Before, the connection
   could stay open for as long as the peer kept it.
 
-Nothing else changes: the library is still called `wtransport_proto`, so code written for `wtransport-proto` compiles as
-it is, and the version number follows upstream's.
+The library is still called `wtransport_proto`, so code written for `wtransport-proto` needs no other change, with one
+exception: `read_frame_async` on `StreamBiLocalH3` and `StreamSession` takes `&mut self` instead
+of `&self`. The version number follows upstream's.
 
 ## When it goes away
 
