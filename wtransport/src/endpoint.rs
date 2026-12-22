@@ -799,6 +799,7 @@ impl SessionRequest {
 #[cfg(all(test, feature = "self-signed"))]
 mod tests {
     use super::*;
+    use crate::driver::DriverError;
     use crate::tls::client::build_default_tls_config;
     use crate::tls::Identity;
     use rustls::pki_types::CertificateDer;
@@ -863,6 +864,51 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    /// The driver's worker can stop without recording why, e.g. dropped when the runtime it
+    /// runs on shuts down. A caller waiting on the driver must then see the connection as gone;
+    /// it used to panic with "Driver worker panic!".
+    #[test]
+    fn a_worker_that_stops_without_a_result_leaves_callers_not_connected() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let worker_runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+
+        let (driver, waiting, _connections) = runtime.block_on(async {
+            let (quic_connection, client_connection) =
+                quic_connection_pair(quinn::TransportConfig::default()).await;
+
+            let driver = {
+                let _worker_context = worker_runtime.enter();
+                Arc::new(Driver::init(quic_connection.clone()))
+            };
+
+            let waiting = tokio::spawn({
+                let driver = driver.clone();
+                async move { driver.accept_session().await }
+            });
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(!waiting.is_finished(), "the caller must still be waiting");
+
+            (driver, waiting, (quic_connection, client_connection))
+        });
+
+        // Drops the worker task mid-await, without it recording a result.
+        drop(worker_runtime);
+
+        let outcome = runtime
+            .block_on(async { tokio::time::timeout(Duration::from_secs(5), waiting).await })
+            .expect("the waiting caller must be woken")
+            .expect("the waiting caller must not panic");
+        assert!(matches!(outcome, Err(DriverError::NotConnected)));
+        drop(driver);
     }
 
     #[tokio::test]

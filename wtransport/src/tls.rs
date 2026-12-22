@@ -605,7 +605,10 @@ pub fn build_native_cert_store() -> RootCertStore {
 }
 
 fn default_crypto_provider() -> rustls::crypto::CryptoProvider {
+    // rustls 0.23.49 deprecates ring's provider for lacking post-quantum key exchange. The
+    // `ring` feature exists to choose it; `aws-lc-rs` is the feature that has that exchange.
     #[cfg(feature = "ring")]
+    #[allow(deprecated)]
     {
         rustls::crypto::ring::default_provider()
     }
