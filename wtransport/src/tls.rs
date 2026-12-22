@@ -604,19 +604,27 @@ pub fn build_native_cert_store() -> RootCertStore {
     root_store
 }
 
-fn default_crypto_provider() -> rustls::crypto::CryptoProvider {
-    // rustls 0.23.49 deprecates ring's provider for lacking post-quantum key exchange. The
-    // `ring` feature exists to choose it; `aws-lc-rs` is the feature that has that exchange.
-    #[cfg(feature = "ring")]
-    #[allow(deprecated)]
-    {
-        rustls::crypto::ring::default_provider()
+/// The provider wtransport's own TLS configs use: the one the process installed, if any, so a
+/// program that chose its provider (and its key-exchange groups) is not overridden by whichever
+/// provider features happen to be compiled in. Otherwise aws-lc-rs, whose provider has the
+/// post-quantum key exchange, and ring only when aws-lc-rs is not compiled.
+fn default_crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    match rustls::crypto::CryptoProvider::get_default() {
+        Some(installed) => installed.clone(),
+        None => Arc::new(compiled_crypto_provider()),
     }
+}
 
-    #[cfg(not(feature = "ring"))]
-    {
-        rustls::crypto::aws_lc_rs::default_provider()
-    }
+#[cfg(any(feature = "aws-lc-rs", feature = "aws-lc-rs-fips"))]
+fn compiled_crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::aws_lc_rs::default_provider()
+}
+
+// rustls 0.23.48 deprecates ring's provider for lacking post-quantum key exchange.
+#[cfg(not(any(feature = "aws-lc-rs", feature = "aws-lc-rs-fips")))]
+#[allow(deprecated)]
+fn compiled_crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 /// TLS configurations and utilities server-side.
@@ -636,7 +644,7 @@ pub mod server {
     ///
     /// - `identity`: A reference to the identity containing the certificate chain and private key.
     pub fn build_default_tls_config(identity: Identity) -> TlsServerConfig {
-        let provider = Arc::new(default_crypto_provider());
+        let provider = default_crypto_provider();
 
         let certificates = identity
             .certificate_chain
@@ -695,7 +703,7 @@ pub mod client {
         root_store: Arc<RootCertStore>,
         custom_verifier: Option<Arc<dyn ServerCertVerifier>>,
     ) -> TlsClientConfig {
-        let provider = Arc::new(default_crypto_provider());
+        let provider = default_crypto_provider();
 
         let mut config = TlsClientConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])

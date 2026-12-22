@@ -58,7 +58,7 @@ tokio = { version = "1.28.1", default-features = false, features = ["rt-multi-th
 tracing-subscriber = { version = "0.3.17", features = ["env-filter"] }
 
 [features]
-default = ["self-signed", "ring"]
+default = ["self-signed", "aws-lc-rs"]
 aws-lc-rs = ["quinn/aws-lc-rs", "quinn/rustls-aws-lc-rs", "rustls/aws-lc-rs", "rcgen?/aws_lc_rs"]
 aws-lc-rs-fips = ["quinn/aws-lc-rs-fips", "quinn/rustls-aws-lc-rs-fips", "rustls/fips", "rcgen?/fips"]
 dangerous-configuration = []
