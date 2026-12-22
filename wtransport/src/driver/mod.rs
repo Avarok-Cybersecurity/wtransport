@@ -227,11 +227,13 @@ impl Driver {
         }
     }
 
+    /// The reason the worker stopped. A worker that stopped without recording one was
+    /// dropped (e.g. its runtime shut down) or panicked: either way, the connection is gone.
     async fn result(&self) -> DriverError {
-        match self.driver_result.result().await {
-            Some(error) => error,
-            None => panic!("Driver worker panic!"),
-        }
+        self.driver_result
+            .result()
+            .await
+            .unwrap_or(DriverError::NotConnected)
     }
 }
 
